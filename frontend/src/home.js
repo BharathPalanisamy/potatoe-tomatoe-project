@@ -8,7 +8,7 @@ import Container from "@material-ui/core/Container";
 import React from "react";
 import Card from "@material-ui/core/Card";
 import CardContent from "@material-ui/core/CardContent";
-import { Paper, CardActionArea, CardMedia, Grid, TableContainer, Table, TableBody, TableHead, TableRow, TableCell, Button, CircularProgress } from "@material-ui/core";
+import { Paper, CardActionArea, CardMedia, Grid, TableContainer, Table, TableBody, TableHead, TableRow, TableCell, Button, CircularProgress, FormControl, InputLabel, Select, MenuItem } from "@material-ui/core";
 import cblogo from "./cblogo.PNG";
 import image from "./bg.png";
 import { DropzoneArea } from 'material-ui-dropzone';
@@ -145,31 +145,48 @@ const useStyles = makeStyles((theme) => ({
 }));
 export const ImageUpload = () => {
   const classes = useStyles();
+  const [crop, setCrop] = useState("potato");
   const [selectedFile, setSelectedFile] = useState();
   const [preview, setPreview] = useState();
   const [data, setData] = useState();
+  const [error, setError] = useState("");
   const [image, setImage] = useState(false);
   const [isLoading, setIsloading] = useState(false);
   let confidence = 0;
 
   const sendFile = async () => {
     if (image) {
-      let formData = new FormData();
-      formData.append("file", selectedFile);
-      let res = await axios({
-        method: "post",
-        url: process.env.REACT_APP_API_URL,
-        data: formData,
-      });
-      if (res.status === 200) {
-        setData(res.data);
+      try {
+        setError("");
+        let formData = new FormData();
+        formData.append("file", selectedFile);
+        formData.append("crop", crop);
+        let res = await axios({
+          method: "post",
+          url: process.env.REACT_APP_API_URL,
+          data: formData,
+          timeout: 20000,
+        });
+        if (res.status === 200) {
+          setData(res.data);
+        } else {
+          setError("Prediction failed. Please try another image.");
+        }
+      } catch (err) {
+        if (err.response && err.response.data && err.response.data.detail) {
+          setError(err.response.data.detail);
+        } else {
+          setError("Could not reach prediction API. Please retry.");
+        }
+      } finally {
+        setIsloading(false);
       }
-      setIsloading(false);
     }
   }
 
   const clearData = () => {
     setData(null);
+    setError("");
     setImage(false);
     setSelectedFile(null);
     setPreview(null);
@@ -197,10 +214,12 @@ export const ImageUpload = () => {
       setSelectedFile(undefined);
       setImage(false);
       setData(undefined);
+      setError("");
       return;
     }
     setSelectedFile(files[0]);
     setData(undefined);
+    setError("");
     setImage(true);
   };
 
@@ -213,7 +232,7 @@ export const ImageUpload = () => {
       <AppBar position="static" className={classes.appbar}>
         <Toolbar>
           <Typography className={classes.title} variant="h6" noWrap>
-            CodeBasics: Potato Disease Classification
+            CodeBasics: Potato and Tomato Leaf Disease Classification
           </Typography>
           <div className={classes.grow} />
           <Avatar src={cblogo}></Avatar>
@@ -240,9 +259,21 @@ export const ImageUpload = () => {
               </CardActionArea>
               }
               {!image && <CardContent className={classes.content}>
+                <FormControl fullWidth variant="outlined" style={{ marginBottom: "12px" }}>
+                  <InputLabel id="crop-select-label">Crop</InputLabel>
+                  <Select
+                    labelId="crop-select-label"
+                    value={crop}
+                    onChange={(event) => setCrop(event.target.value)}
+                    label="Crop"
+                  >
+                    <MenuItem value="potato">Potato</MenuItem>
+                    <MenuItem value="tomato">Tomato</MenuItem>
+                  </Select>
+                </FormControl>
                 <DropzoneArea
                   acceptedFiles={['image/*']}
-                  dropzoneText={"Drag and drop an image of a potato plant leaf to process"}
+                  dropzoneText={`Drag and drop an image of a ${crop} plant leaf to process`}
                   onChange={onSelectFile}
                 />
               </CardContent>}
@@ -251,12 +282,16 @@ export const ImageUpload = () => {
                   <Table className={classes.table} size="small" aria-label="simple table">
                     <TableHead className={classes.tableHead}>
                       <TableRow className={classes.tableRow}>
+                        <TableCell className={classes.tableCell1}>Crop:</TableCell>
                         <TableCell className={classes.tableCell1}>Label:</TableCell>
                         <TableCell align="right" className={classes.tableCell1}>Confidence:</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody className={classes.tableBody}>
                       <TableRow className={classes.tableRow}>
+                        <TableCell component="th" scope="row" className={classes.tableCell}>
+                          {(data.crop || crop).charAt(0).toUpperCase() + (data.crop || crop).slice(1)}
+                        </TableCell>
                         <TableCell component="th" scope="row" className={classes.tableCell}>
                           {data.class}
                         </TableCell>
@@ -270,6 +305,11 @@ export const ImageUpload = () => {
                 <CircularProgress color="secondary" className={classes.loader} />
                 <Typography className={classes.title} variant="h6" noWrap>
                   Processing
+                </Typography>
+              </CardContent>}
+              {error && !isLoading && <CardContent className={classes.detail}>
+                <Typography variant="body1" style={{ color: "#b00020", fontWeight: 700 }}>
+                  {error}
                 </Typography>
               </CardContent>}
             </Card>

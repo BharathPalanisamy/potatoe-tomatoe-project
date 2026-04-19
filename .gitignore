@@ -5,3 +5,5 @@ __pycache__
 .ipynb_checkpoints
 models.config
 PlantVillage/
+.DS_Store
+training/.tomato_dataset_view/
